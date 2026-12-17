@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>道士棋 Taoist Chess — 3D 試玩版 &amp; 開發進度</title>
+  <link rel="icon" type="image/png" href="game.icon.png" />
+  <style>
+    :root {
+      --bg: #0e0c0f;
+      --panel: #191416;
+      --panel-2: #231b1c;
+      --border: #4a3723;
+      --gold: #f7dc82;
+      --gold-dim: #c69a47;
+      --red: #d44235;
+      --jade: #7cf0b0;
+      --text: #f3eadb;
+      --muted: #b8a792;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 28% 20%, #241914 0%, #0e0c0f 65%);
+      color: var(--text);
+      font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      width: 100%;
+      height: 100dvh;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 18px 24px;
+    }
+
+    /* 9:16 3D 棋局舞台 */
+    .stage-wrap {
+      position: relative;
+      height: min(94dvh, 920px);
+      aspect-ratio: 9 / 16;
+      max-width: 100%;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 2px solid var(--gold-dim);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(247, 220, 130, 0.14);
+      background: #0e0c0f;
+      flex-shrink: 0;
+    }
+    .stage-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    /* 右側開發進度與操作看板 */
+    .info-panel {
+      width: 410px;
+      max-width: 42vw;
+      height: min(94dvh, 920px);
+      background: linear-gradient(180deg, rgba(28, 21, 22, 0.96), rgba(18, 14, 16, 0.98));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    }
+    .info-panel::-webkit-scrollbar { width: 6px; }
+    .info-panel::-webkit-scrollbar-thumb { background: #3f2f22; border-radius: 99px; }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(217, 164, 65, 0.22);
+      padding-bottom: 12px;
+    }
+    .brand-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+      margin: 0;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(124, 240, 176, 0.14);
+      border: 1px solid rgba(124, 240, 176, 0.45);
+      color: var(--jade);
+      white-space: nowrap;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .card {
+      background: rgba(35, 27, 28, 0.72);
+      border: 1px solid rgba(217, 164, 65, 0.18);
+      border-radius: 14px;
+      padding: 13px 15px;
+    }
+    .card h2 {
+      margin: 0 0 9px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 0.06em;
+    }
+    .tips {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--text);
+    }
+    .tips li + li { margin-top: 4px; }
+    .tips b { color: var(--gold); }
+
+    /* 進度條與里程碑 */
+    .progress-bar-wrap {
+      background: #120e10;
+      border-radius: 999px;
+      height: 9px;
+      overflow: hidden;
+      border: 1px solid #4a3723;
+      margin-bottom: 10px;
+    }
+    .progress-bar-fill {
+      width: 78%;
+      height: 100%;
+      background: linear-gradient(90deg, #b42e26, #d9a441, #7cf0b0);
+      border-radius: 999px;
+    }
+    .milestone-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12.5px;
+    }
+    .milestone-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      line-height: 1.45;
+    }
+    .st-done { color: var(--jade); font-weight: 800; }
+    .st-next { color: var(--gold-dim); font-weight: 800; }
+
+    /* 19 尊角色卡片 */
+    .roster-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #141012;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: rgba(217, 164, 65, 0.16);
+      border-color: var(--gold-dim);
+      color: var(--gold);
+    }
+    .roster-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .char-item {
+      background: rgba(16, 13, 15, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 11px;
+      padding: 9px 11px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .char-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+    .char-name {
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--gold);
+    }
+    .char-name.black { color: var(--jade); }
+    .char-pers {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .char-quote {
+      color: #f4e6d0;
+      font-style: italic;
+      margin-bottom: 2px;
+    }
+    .char-move {
+      color: var(--gold-dim);
+      font-size: 11.5px;
+    }
+
+    /* 手機版：全螢幕遊玩 + 浮動「進度」按鈕 */
+    .mobile-toggle {
+      display: none;
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: 12px;
+      z-index: 50;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(25, 20, 22, 0.88);
+      border: 1px solid var(--gold-dim);
+      color: var(--gold);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+    .close-drawer {
+      display: none;
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #2a1e1d;
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-width: 920px) {
+      .app-shell { padding: 0; gap: 0; }
+      .stage-wrap {
+        width: 100vw;
+        height: 100dvh;
+        aspect-ratio: auto;
+        border-radius: 0;
+        border: 0;
+      }
+      .mobile-toggle { display: inline-flex; align-items: center; gap: 5px; }
+      .close-drawer { display: inline-block; }
+      .info-panel {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        border-radius: 0;
+        border: 0;
+        z-index: 60;
+        transform: translateY(102%);
+        transition: transform 0.26s ease;
+      }
+      .info-panel.open { transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <button class="mobile-toggle" id="openDrawerBtn" type="button">📜 開發進度</button>
+
+  <main class="app-shell">
+    <section class="stage-wrap" aria-label="道士棋 3D 棋局">
+      <iframe src="game.html" title="道士棋 Taoist Chess 3D" allow="fullscreen"></iframe>
+    </section>
+
+    <aside class="info-panel" id="infoPanel">
+      <div>
+        <div class="brand-row">
+          <div>
+            <h1 class="brand-title">道士棋</h1>
+            <p class="subtitle">正一道壇 vs 酆都城隍・3D 民間信仰象棋試玩版</p>
+          </div>
+          <span class="badge">v0.8 公開測試</span>
+          <button class="close-drawer" id="closeDrawerBtn" type="button">返回下棋 ✕</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <h2>快速試玩指南（單人對戰 AI）</h2>
+        <ul class="tips">
+          <li><b>你執紅方（道門）先手</b>：點擊棋子可看合法落點並立起 3D 全身公仔，再點目標格即可走棋，黑方 AI 自動應戰。</li>
+          <li><b>調整 AI 難度</b>：點畫面上方 <b>「金丹境 AI ▾」</b> 可循環切換五境難度（練氣／築基／金丹／元嬰／化神）與雙人同機。</li>
+          <li><b>吃子 3D 橫向特攝對決</b>：吃掉敵棋自動俯衝水平視角，施放 <b>19 尊角色專屬性格必殺技</b>、擊碎敵方元神與爆裂實木棋座！</li>
+          <li><b>底部按鈕</b>：<b>【境】</b>切換三大奇景（奇石湍流／冰花寺院／懸崖古觀）、<b>【姿】</b>切換全員全身／半身、<b>【策】</b>AI 走棋提示、點角色資訊條可開<b>公仔圖鑑</b>。</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>目前開發進度（78% — 可完整試玩對弈）</h2>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill"></div></div>
+        <ul class="milestone-list">
+          <li><span class="st-done">✓</span><span><b>完整中國象棋規則與五境 AI</b>（通過 25 項規則與 Perft 驗證）</span></li>
+          <li><span class="st-done">✓</span><span><b>20 尊原創台灣／民間信仰道教神將 3D 公仔</b>（全身＋3D 半身胸像＋過河覺醒進化）</span></li>
+          <li><span class="st-done">✓</span><span><b>實木紋理棋盤 × 四角焚香 × 三大微縮奇景</b>（奇石湍流圍觀小生物、冰花寺院、懸崖古觀）</span></li>
+          <li><span class="st-done">✓</span><span><b>19 尊性格化巫師棋 × 橫向特攝對決</b>（一角一招、專屬台詞、元神碎裂與差異化毀滅物理）</span></li>
+          <li><span class="st-done">✓</span><span><b>網頁版免安裝外網試玩</b>（支援手機與電腦瀏覽器直接與 AI 對戰）</span></li>
+          <li><span class="st-next">◎</span><span><b>下一階段</b>：中式道樂配樂／木座碎裂與角色語音音效、iOS App Store TestFlight 上架打包</span></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>19 尊神將性格與專屬招式</h2>
+        <div class="roster-tabs">
+          <button class="tab-btn active" data-side="red" type="button">紅方・正一道壇 (9)</button>
+          <button class="tab-btn" data-side="black" type="button">黑方・酆都陰司 (10)</button>
+        </div>
+        <div class="roster-list" id="rosterList">載入神將名冊中…</div>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    const panel = document.getElementById('infoPanel');
+    document.getElementById('openDrawerBtn').addEventListener('click', () => panel.classList.add('open'));
+    document.getElementById('closeDrawerBtn').addEventListener('click', () => panel.classList.remove('open'));
+
+    let roster = [];
+    let currentSide = 'red';
+    const listEl = document.getElementById('rosterList');
+
+    function renderRoster() {
+      const items = roster.filter(c => c.side === currentSide);
+      listEl.innerHTML = items.map(c => `
+        <div class="char-item">
+          <div class="char-top">
+            <span class="char-name ${c.side}">${c.name}【${c.char}】</span>
+            <span class="char-pers">${c.personality || ''}</span>
+          </div>
+          ${c.quote ? `<div class="char-quote">「${c.quote}」</div>` : ''}
+          <div class="char-move">必殺：《${c.move}》— ${c.fx}</div>
+        </div>
+      `).join('');
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentSide = btn.dataset.side;
+        renderRoster();
+      });
+    });
+
+    fetch('characters.json')
+      .then(r => r.json())
+      .then(data => { roster = data; renderRoster(); })
+      .catch(() => { listEl.textContent = '神將名冊載入失敗。'; });
+  </script>
+</body>
+</html>
